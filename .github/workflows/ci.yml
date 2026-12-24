@@ -1,0 +1,53 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  test:
+    name: test / ${{ matrix.os }} / Python ${{ matrix.python }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+        python: ["3.10", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+      - name: Build and install (maturin develops the extension)
+        # maturin develop requires an active virtualenv; the venv is reused
+        # by the later steps (each step is a fresh shell).
+        run: |
+          python -m venv .venv
+          . .venv/bin/activate
+          python -m pip install --upgrade pip maturin pytest
+          maturin develop --release
+      - name: Test
+        run: |
+          . .venv/bin/activate
+          python -m pytest -q
+      - name: Type-check the PEP 561 stub
+        if: matrix.os == 'ubuntu-latest' && matrix.python == '3.12'
+        run: |
+          . .venv/bin/activate
+          python -m pip install mypy
+          mypy --strict tests/typecheck_usage.py
+      - name: Rust lints
+        run: |
+          cargo fmt --check
+          cargo clippy --all-targets -- -D warnings

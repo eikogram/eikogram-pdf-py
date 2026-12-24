@@ -1,0 +1,24 @@
+[package]
+name = "eikogram-pdf"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.85"
+authors = ["Ribose Inc. <open.source@ribose.com>"]
+license = "BSD-3-Clause"
+description = "Python bindings for eikogram-pdf: PDF document model (COS objects, pages, content streams), deterministic writer and Eikogram drawing projection"
+repository = "https://github.com/eikogram/eikogram-pdf-py"
+publish = false
+
+[lib]
+name = "eikogram_pdf"
+crate-type = ["cdylib"]
+
+[dependencies]
+# PyO3 0.30 with the stable ABI (abi3-py310): one wheel per platform serves
+# every CPython from 3.10.
+pyo3 = { version = "0.30", features = ["extension-module", "abi3-py310"] }
+# The PDF engine is the published eikogram-pdf crate (from eikogram/eikogram-pdf).
+eikogram-pdf = "0.1.1"
+# The Eikogram Drawing Model types carried by the projection
+# (ProjectedDrawing / LoweredDocument / Drawing).
+eikogram = "0.1.0"

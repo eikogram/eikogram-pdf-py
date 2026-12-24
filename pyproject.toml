@@ -1,0 +1,37 @@
+[build-system]
+requires = ["maturin>=1.7,<2"]
+build-backend = "maturin"
+
+[project]
+name = "eikogram-pdf"
+# Keep in sync with Cargo.toml (the extension reports CARGO_PKG_VERSION as
+# eikogram_pdf.__version__).
+version = "0.1.0"
+description = "Python bindings for eikogram-pdf: PDF document model (COS objects, pages, content streams), deterministic writer and Eikogram drawing projection"
+readme = "README.md"
+license = { text = "BSD-3-Clause" }
+requires-python = ">=3.10"
+authors = [{ name = "Ribose Inc.", email = "open.source@ribose.com" }]
+keywords = ["pdf", "iso-32000", "cos", "document-model", "eikogram"]
+classifiers = [
+  "Programming Language :: Rust",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: Implementation :: CPython",
+  "Topic :: Software Development :: Libraries :: Python Modules",
+]
+
+[project.urls]
+Homepage = "https://github.com/eikogram/eikogram-pdf-py"
+Source = "https://github.com/eikogram/eikogram-pdf-py"
+Engine = "https://github.com/eikogram/eikogram-pdf"
+
+[tool.maturin]
+features = ["pyo3/extension-module"]
+module-name = "eikogram_pdf"
+# Mixed Rust/Python layout: `python/eikogram_pdf/` carries the package
+# `__init__.py`, the PEP 561 stub `__init__.pyi` and `py.typed`; maturin
+# adds the compiled extension inside the package.
+python-source = "python"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

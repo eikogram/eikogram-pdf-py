@@ -1,0 +1,117 @@
+name: Wheels
+
+# Builds release wheels for the supported platforms and uploads them as
+# workflow artifacts. PUBLISHING to PyPI is a separate, owner-gated step
+# (publish.yml, trusted publishing).
+#
+# The package is a PyO3 extension (abi3-py310) built with maturin: one
+# wheel per platform serves every CPython >= 3.10. The platform matrix
+# follows semalume-python's shape: native runners where they exist and
+# maturin-action's pinned manylinux/musllinux containers for the Linux
+# legs. The smoke legs install the built wheel (never the source tree) and
+# run the full test suite.
+
+on:
+  workflow_dispatch:
+  workflow_call:
+  pull_request:
+    paths:
+      - "pyproject.toml"
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - "src/**"
+      - "python/**"
+      - "tests/**"
+      - ".github/workflows/wheels.yml"
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+concurrency:
+  group: wheels-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    name: Build ${{ matrix.dist }} wheel
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Linux GNU (manylinux) — manylinux containers. i686 pins its tag:
+          # `auto` reads the binary's glibc symbols and would publish the
+          # retired manylinux1 policy, which the other legs outgrow.
+          - { os: ubuntu-22.04, target: x86_64, manylinux: auto, dist: manylinux-x86_64 }
+          - { os: ubuntu-22.04, target: x86, manylinux: auto, compat: manylinux2014, dist: manylinux-i686 }
+          - { os: ubuntu-22.04, target: aarch64, manylinux: auto, dist: manylinux-aarch64 }
+          - { os: ubuntu-22.04, target: armv7, manylinux: auto, dist: manylinux-armv7l }
+          - { os: ubuntu-22.04, target: ppc64le, manylinux: auto, dist: manylinux-ppc64le }
+          - { os: ubuntu-22.04, target: s390x, manylinux: auto, dist: manylinux-s390x }
+          # Linux musl (musllinux) — rust-musl-cross containers.
+          - { os: ubuntu-22.04, target: x86_64, manylinux: musllinux_1_2, dist: musllinux-x86_64 }
+          - { os: ubuntu-22.04, target: x86, manylinux: musllinux_1_2, dist: musllinux-i686 }
+          - { os: ubuntu-22.04, target: aarch64, manylinux: musllinux_1_2, dist: musllinux-aarch64 }
+          - { os: ubuntu-22.04, target: armv7, manylinux: musllinux_1_2, dist: musllinux-armv7l }
+          # macOS universal2 (arm64 + x86_64 in one wheel).
+          - { os: macos-15, target: universal2, dist: macos-universal }
+          # Windows (MSVC).
+          - { os: windows-2022, target: x64, dist: win-amd64 }
+          - { os: windows-2022, target: x86, dist: win-x86 }
+          - { os: windows-11-arm, target: aarch64, dist: win-arm64 }
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build wheel
+        uses: PyO3/maturin-action@v1
+        with:
+          target: ${{ matrix.target }}
+          manylinux: ${{ matrix.manylinux }}
+          args: --release --out dist ${{ matrix.compat && format('--compatibility {0}', matrix.compat) }}
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wheels-${{ matrix.dist }}
+          path: dist/*.whl
+          if-no-files-found: error
+
+  # -- smoke tests: install the built wheel and replay the full suite ------
+  smoke:
+    name: Smoke (${{ matrix.name }})
+    needs: build
+    runs-on: ${{ matrix.runner }}
+    defaults:
+      run:
+        shell: bash
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: linux-x86_64, runner: ubuntu-22.04, artifact: wheels-manylinux-x86_64 }
+          - { name: linux-aarch64, runner: ubuntu-22.04-arm, artifact: wheels-manylinux-aarch64 }
+          - { name: macos-arm64, runner: macos-15, artifact: wheels-macos-universal }
+          - { name: macos-x86_64, runner: macos-15-intel, artifact: wheels-macos-universal }
+          - { name: windows-x64, runner: windows-2022, artifact: wheels-win-amd64 }
+          - { name: windows-arm64, runner: windows-11-arm, artifact: wheels-win-arm64 }
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          path: dist
+
+      - name: Install the wheel
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install dist/*.whl pytest
+
+      - name: Test the installed wheel
+        run: python -m pytest -q

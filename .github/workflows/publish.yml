@@ -1,0 +1,91 @@
+name: Publish to PyPI
+
+# Trusted publishing (OIDC): requires the owner-side publisher registration
+# on pypi.org — pending publisher for project name `eikogram-pdf`, owner
+# `eikogram`, repository `eikogram-pdf-py`, workflow `publish.yml`, environment
+# `pypi`. No API token.
+#
+# Owner-gated via workflow_dispatch. The version comes from the repository
+# (pyproject.toml / Cargo.toml, kept in sync); bump it in a PR before
+# dispatching. A version already on PyPI is skipped by the upload action,
+# and the audit job installs the PUBLISHED release from PyPI (never the
+# local tree) and replays the test suite through it.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-pypi
+  cancel-in-progress: false
+
+jobs:
+  wheels:
+    uses: ./.github/workflows/wheels.yml
+
+  publish:
+    name: Publish to PyPI
+    needs: wheels
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: wheels-*
+          path: dist
+          merge-multiple: true
+      - name: List the distributions going to PyPI
+        run: ls -l dist
+      - uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          packages-dir: dist
+          skip-existing: true
+
+  audit:
+    name: Audit the published release
+    needs: publish
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install the PUBLISHED release from PyPI
+        shell: bash
+        # The CDN can lag the upload by a few seconds; retry, do not fail
+        # on the first 404.
+        run: |
+          version=$(python -c "import pathlib, tomllib; print(tomllib.loads(pathlib.Path('pyproject.toml').read_text())['project']['version'])")
+          for attempt in $(seq 1 12); do
+            python -m pip install --upgrade --no-cache-dir "eikogram-pdf==$version" pytest && break
+            echo "attempt $attempt: not visible yet; retrying"
+            sleep 15
+          done
+          python -m pip install --upgrade --no-cache-dir "eikogram-pdf==$version"
+
+      - name: The installed version is this commit's version
+        shell: bash
+        run: |
+          python - <<'PY'
+          import importlib.metadata as m
+          import pathlib
+          import tomllib
+
+          want = tomllib.loads(pathlib.Path("pyproject.toml").read_text())["project"]["version"]
+          got = m.version("eikogram-pdf")
+          assert got == want, f"PyPI served {got}, this commit is {want}"
+          import eikogram_pdf
+          assert eikogram_pdf.__version__ == want, (
+              f"eikogram_pdf.__version__ is {eikogram_pdf.__version__}, expected {want}"
+          )
+          print("audited eikogram-pdf", got)
+          PY
+
+      - name: Run the test suite against the published package
+        run: python -m pytest -q
