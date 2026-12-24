@@ -2,7 +2,7 @@ name: Wheels
 
 # Builds release wheels for the supported platforms and uploads them as
 # workflow artifacts. PUBLISHING to PyPI is a separate, owner-gated step
-# (publish.yml, trusted publishing).
+# (release.yml, trusted publishing).
 #
 # The package is a PyO3 extension (abi3-py310) built with maturin: one
 # wheel per platform serves every CPython >= 3.10. The platform matrix
