@@ -3527,6 +3527,132 @@ fn conforms(document: PyRef<'_, Document>, profile: &str) -> PyResult<bool> {
 }
 
 // ---------------------------------------------------------------------------
+// Conformance lens: diagnostics-v1 report (eikogram_pdf::conform)
+// ---------------------------------------------------------------------------
+
+/// A diagnostics-v1 conformance report: the producer, the profile checked,
+/// the verdict, the severity summary and the ordered diagnostics.
+///
+/// `to_json()` renders the canonical diagnostics-v1 wire JSON,
+/// `to_dict()` the same document as a plain Python `dict`.
+#[pyclass(name = "Report", module = "eikogram_pdf", frozen)]
+#[derive(Clone)]
+pub struct Report {
+    inner: ::eikogram::diagnostics::Report,
+}
+
+impl Report {
+    fn from_core(inner: ::eikogram::diagnostics::Report) -> Self {
+        Self { inner }
+    }
+}
+
+#[pymethods]
+impl Report {
+    /// Whether the input conforms to the profile checked.
+    #[getter]
+    fn valid(&self) -> bool {
+        self.inner.is_valid()
+    }
+
+    /// The tool that produced the report (`"eikogram-pdf"`).
+    #[getter]
+    fn producer_name(&self) -> String {
+        self.inner.producer.name.clone()
+    }
+
+    /// The producer's version.
+    #[getter]
+    fn producer_version(&self) -> String {
+        self.inner.producer.version.clone()
+    }
+
+    /// The profile id written in the report: `"structural"`, `"pdf-a-4"`,
+    /// `"pdf-ua-2"` or `"wtpdf-1-0"`.
+    #[getter]
+    fn profile_id(&self) -> String {
+        self.inner.profile.id.clone()
+    }
+
+    /// The number of error diagnostics in the summary.
+    #[getter]
+    fn errors(&self) -> usize {
+        self.inner.summary().errors
+    }
+
+    /// The number of warning diagnostics in the summary.
+    #[getter]
+    fn warnings(&self) -> usize {
+        self.inner.summary().warnings
+    }
+
+    /// The number of informational diagnostics in the summary.
+    #[getter]
+    fn infos(&self) -> usize {
+        self.inner.summary().infos
+    }
+
+    /// The canonical diagnostics-v1 JSON report (two-space indent, schema
+    /// member order, one trailing newline).
+    fn to_json(&self) -> String {
+        self.inner.to_json()
+    }
+
+    /// The report as a Python `dict`, parsed from `to_json()`.
+    fn to_dict<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyAny>> {
+        py.import("json")?
+            .call_method1("loads", (self.inner.to_json(),))
+    }
+
+    fn __repr__(&self) -> String {
+        let summary = self.inner.summary();
+        format!(
+            "Report(valid={}, profile_id={:?}, errors={}, warnings={}, infos={})",
+            py_bool(self.inner.is_valid()),
+            self.inner.profile.id,
+            summary.errors,
+            summary.warnings,
+            summary.infos
+        )
+    }
+}
+
+/// Convert a conformance lens error into a `PdfError` carrying the `kind`.
+fn conform_error(error: engine::conform::Error) -> PyErr {
+    let message = error.to_string();
+    let kind = match &error {
+        engine::conform::Error::Decode(_) => "decode",
+        engine::conform::Error::UnknownProfile { .. } => "unknown_profile",
+    };
+    let err = PdfError::new_err(message);
+    Python::attach(|py| {
+        let _ = err.value(py).setattr("kind", kind);
+    });
+    err
+}
+
+/// Validate PDF `input` — raw bytes (`bytes` or `bytearray`) or a parsed
+/// `Document` — against a conformance `profile`.
+///
+/// `profile` is an argument name (`"pdfa4"`, `"pdfua2"`, `"wtpdf"`) or a
+/// report id (`"pdf-a-4"`, `"pdf-ua-2"`, `"wtpdf-1-0"`). `None` runs the
+/// default structural lens: the input must parse and no conformance
+/// profile is claimed. Returns a diagnostics-v1 `Report`.
+#[pyfunction]
+#[pyo3(signature = (input, profile = None))]
+fn conform(input: &Bound<'_, PyAny>, profile: Option<&str>) -> PyResult<Report> {
+    if let Ok(document) = input.extract::<PyRef<'_, Document>>() {
+        return engine::conform::validate_document(document.core(), profile)
+            .map(Report::from_core)
+            .map_err(conform_error);
+    }
+    let data = bytes_or_text(input, "input")?;
+    engine::conform::validate(&data, profile)
+        .map(Report::from_core)
+        .map_err(conform_error)
+}
+
+// ---------------------------------------------------------------------------
 // Eikogram drawing projection
 // ---------------------------------------------------------------------------
 
@@ -4673,6 +4799,7 @@ fn eikogram_pdf(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_class::<TrueTypeFont>()?;
     module.add_class::<EmbeddedFont>()?;
     module.add_class::<Diagnostic>()?;
+    module.add_class::<Report>()?;
     module.add_class::<LossEntry>()?;
     module.add_class::<LossReport>()?;
     module.add_class::<Drawing>()?;
@@ -4714,6 +4841,7 @@ fn eikogram_pdf(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_function(wrap_pyfunction!(artifact, module)?)?;
     module.add_function(wrap_pyfunction!(validate, module)?)?;
     module.add_function(wrap_pyfunction!(conforms, module)?)?;
+    module.add_function(wrap_pyfunction!(conform, module)?)?;
     module.add_function(wrap_pyfunction!(page_to_drawing, module)?)?;
     module.add_function(wrap_pyfunction!(document_to_drawing, module)?)?;
     module.add_function(wrap_pyfunction!(drawing_to_document, module)?)?;
@@ -4765,6 +4893,7 @@ fn eikogram_pdf(module: &Bound<'_, PyModule>) -> PyResult<()> {
             "PdfVersion",
             "ProjectedDrawing",
             "ProjectionError",
+            "Report",
             "Source",
             "StructureChild",
             "StructureElement",
@@ -4784,6 +4913,7 @@ fn eikogram_pdf(module: &Bound<'_, PyModule>) -> PyResult<()> {
             "arlington_parse_object_definition",
             "arlington_typed",
             "artifact",
+            "conform",
             "conforms",
             "decode_name",
             "decode_stream",

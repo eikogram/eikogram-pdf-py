@@ -6,7 +6,7 @@ build-backend = "maturin"
 name = "eikogram-pdf"
 # Keep in sync with Cargo.toml (the extension reports CARGO_PKG_VERSION as
 # eikogram_pdf.__version__).
-version = "0.1.0"
+version = "0.1.1"
 description = "Python bindings for eikogram-pdf: PDF document model (COS objects, pages, content streams), deterministic writer and Eikogram drawing projection"
 readme = "README.md"
 license = { text = "BSD-3-Clause" }

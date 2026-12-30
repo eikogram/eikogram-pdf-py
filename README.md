@@ -299,6 +299,36 @@ for diagnostic in diagnostics:
 
 Profiles: `"pdfa4"`, `"pdfua2"`, `"wtpdf"`.
 
+## Conformance report lens (`conform`)
+
+`conform(input, profile=None)` runs the conformance lens and returns a
+diagnostics-v1 `Report`: pass raw PDF bytes (`bytes`/`bytearray`) or a
+parsed `Document`. The profile is an argument name (`"pdfa4"`, `"pdfua2"`,
+`"wtpdf"`) or a report id (`"pdf-a-4"`, `"pdf-ua-2"`, `"wtpdf-1-0"`);
+`None` (or `"structural"`) runs the default structural lens, which only
+requires that the input parse and claims no conformance profile.
+
+```python
+report = eikogram_pdf.conform(data)                  # structural lens
+report = eikogram_pdf.conform(document, "pdfa4")
+report = eikogram_pdf.conform(data, "pdf-a-4")       # same profile by report id
+report.valid                  # bool: did the input conform?
+report.producer_name          # "eikogram-pdf"
+report.producer_version       # the eikogram-pdf engine crate version
+report.profile_id             # "structural", "pdf-a-4", "pdf-ua-2" or "wtpdf-1-0"
+report.errors                 # summary counts
+report.warnings
+report.infos
+report.to_json()              # canonical diagnostics-v1 JSON (schema_version 1)
+report.to_dict()              # the same report as a Python dict
+```
+
+Each diagnostic in `to_dict()["diagnostics"]` carries the rule code as
+`kind`, its requirement id as `requirement_id` (`pdf.<code>`, e.g.
+`pdf.PDFA4-004`), the standard as `citations`, and the rule id in
+`context`. An unknown profile or an unparseable input raises `PdfError`
+(a `ValueError`) with `kind` `"unknown_profile"` or `"decode"`.
+
 ## Eikogram drawing projection
 
 ```python
@@ -395,7 +425,7 @@ try:
 except eikogram_pdf.PdfError as exc:
     exc.kind         # "lex", "syntax", "malformed_pdf", "serialize", "filter",
                      # "encryption", "unsupported_version", "object_reference",
-                     # "validation"
+                     # "validation", "decode", "unknown_profile"
     exc.position     # byte offset when known, else None
     str(exc)         # the message
 ```
@@ -418,6 +448,7 @@ except eikogram_pdf.PdfError as exc:
 | `Fit`, `Destination`, `LinkTarget`, `LinkAnnotation`, `OutlineItem`, `PageLabelRange` | Navigation |
 | `TrueTypeFont`, `EmbeddedFont` | Font embedding |
 | `validate`, `conforms`, `Diagnostic` | Conformance profiles |
+| `conform`, `Report` | Conformance lens: diagnostics-v1 report |
 | `page_to_drawing`, `document_to_drawing`, `drawing_to_document`, `ProjectedDrawing`, `LoweredDocument`, `Drawing`, `LossReport`, `LossEntry` | Eikogram projection |
 | `arlington_*`, `Definitions`, `ObjectDefinition`, `FieldDefinition`, `PdfVersion`, `TypedObject`, `TypedValue`, `Finding`, `Coverage` | Arlington PDF Model |
 | `Tokenizer`, `Token`, `Parser`, `Source` | The reading layer |
