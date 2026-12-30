@@ -3,8 +3,9 @@
 The compiled extension module lives in ``eikogram_pdf.eikogram_pdf``; this
 package re-exports its public API (the reader, COS value model, page and
 content-stream model, deterministic writer, metadata/structure/navigation
-builders, font embedding, conformance validation, the Eikogram drawing
-projection and the Arlington object model).
+builders, font embedding, conformance validation and the diagnostics-v1
+report lens, the Eikogram drawing projection and the Arlington object
+model).
 """
 
 from .eikogram_pdf import *  # noqa: F403

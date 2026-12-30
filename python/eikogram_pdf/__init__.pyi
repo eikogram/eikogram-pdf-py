@@ -2,8 +2,9 @@
 
 Python bindings for the eikogram-pdf PDF document model: COS objects,
 pages, content streams, the deterministic writer, metadata / structure /
-navigation builders, font embedding, conformance validation, the Eikogram
-drawing projection and the Arlington PDF Model.
+navigation builders, font embedding, conformance validation and the
+diagnostics-v1 report lens, the Eikogram drawing projection and the
+Arlington PDF Model.
 
 Exported names are also available as attributes of ``eikogram_pdf``.
 """
@@ -75,6 +76,17 @@ WtpdfLevel = Literal["reuse", "accessibility"]
 Profile = Literal["pdfa4", "pdfua2", "wtpdf"]
 """The conformance profile to validate against."""
 
+ConformProfile = Literal[
+    "structural",
+    "pdfa4",
+    "pdf-a-4",
+    "pdfua2",
+    "pdf-ua-2",
+    "wtpdf",
+    "wtpdf-1-0",
+]
+"""A profile for ``conform()``: an argument name or a report id."""
+
 Highlight = Literal["none", "invert", "outline", "push"]
 """A link annotation highlight mode (``/H``)."""
 
@@ -116,6 +128,8 @@ class PdfError(ValueError):
         "unsupported_version",
         "object_reference",
         "validation",
+        "decode",
+        "unknown_profile",
     ]
     """The failure category."""
     position: int | None
@@ -914,6 +928,28 @@ class Diagnostic:
     @property
     def message(self) -> str: ...
 
+class Report:
+    """A diagnostics-v1 conformance report."""
+
+    @property
+    def valid(self) -> bool: ...
+    @property
+    def producer_name(self) -> str: ...
+    @property
+    def producer_version(self) -> str: ...
+    @property
+    def profile_id(self) -> str: ...
+    @property
+    def errors(self) -> int: ...
+    @property
+    def warnings(self) -> int: ...
+    @property
+    def infos(self) -> int: ...
+    def to_json(self) -> str:
+        """The canonical diagnostics-v1 JSON report."""
+    def to_dict(self) -> dict[str, Any]:
+        """The report as a plain ``dict``."""
+
 class LossEntry:
     """One recorded loss of a projection: a stable code and a detail."""
 
@@ -1246,6 +1282,9 @@ def validate(document: Document, profile: Profile) -> list[Diagnostic]:
 
 def conforms(document: Document, profile: Profile) -> bool:
     """Whether ``document`` has no conformance diagnostics for ``profile``."""
+
+def conform(input: Document | BytesLike, profile: ConformProfile | None = None) -> Report:
+    """Validate PDF bytes or a parsed document; return a diagnostics-v1 report."""
 
 def page_to_drawing(page: Page) -> ProjectedDrawing:
     """Project one page into the Eikogram Drawing Model."""

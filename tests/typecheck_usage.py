@@ -3,6 +3,8 @@
 Not collected by pytest (the file name does not match the test pattern).
 """
 
+from typing import Any
+
 import eikogram_pdf
 
 V = eikogram_pdf.Value
@@ -200,6 +202,18 @@ for diagnostic in diagnostics:
     diagnostic_code: str = diagnostic.code
     diagnostic_severity: str = diagnostic.severity
     diagnostic_message: str = diagnostic.message
+report: eikogram_pdf.Report = eikogram_pdf.conform(document, "pdf-a-4")
+report_from_bytes: eikogram_pdf.Report = eikogram_pdf.conform(b"%PDF-2.0")
+report_default: eikogram_pdf.Report = eikogram_pdf.conform(document)
+report_valid: bool = report.valid
+report_producer: str = report.producer_name
+report_producer_version: str = report.producer_version
+report_profile: str = report.profile_id
+report_errors: int = report.errors
+report_warnings: int = report.warnings
+report_infos: int = report.infos
+report_json: str = report.to_json()
+report_dict: dict[str, Any] = report.to_dict()
 
 # --- projection ----------------------------------------------------------
 projected: eikogram_pdf.ProjectedDrawing = eikogram_pdf.page_to_drawing(document.pages()[0])

@@ -1,6 +1,6 @@
 [package]
 name = "eikogram-pdf"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2021"
 rust-version = "1.85"
 authors = ["Ribose Inc. <open.source@ribose.com>"]
@@ -18,7 +18,8 @@ crate-type = ["cdylib"]
 # every CPython from 3.10.
 pyo3 = { version = "0.30", features = ["extension-module", "abi3-py310"] }
 # The PDF engine is the published eikogram-pdf crate (from eikogram/eikogram-pdf).
-eikogram-pdf = "0.1.1"
+eikogram-pdf = "0.1.2"
 # The Eikogram Drawing Model types carried by the projection
-# (ProjectedDrawing / LoweredDocument / Drawing).
-eikogram = "0.1.0"
+# (ProjectedDrawing / LoweredDocument / Drawing), and the diagnostics-v1
+# report model behind the conformance lens (`eikogram::diagnostics`).
+eikogram = { version = "0.1.3", features = ["diagnostics"] }

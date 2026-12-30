@@ -39,6 +39,7 @@ EXPECTED_EXPORTS = {
     "PdfVersion",
     "ProjectedDrawing",
     "ProjectionError",
+    "Report",
     "Source",
     "StructureChild",
     "StructureElement",
@@ -58,6 +59,7 @@ EXPECTED_EXPORTS = {
     "arlington_parse_object_definition",
     "arlington_typed",
     "artifact",
+    "conform",
     "conforms",
     "decode_name",
     "decode_stream",
@@ -88,7 +90,7 @@ EXPECTED_EXPORTS = {
 
 
 def test_module_surface():
-    assert eikogram_pdf.__version__ == "0.1.0"
+    assert eikogram_pdf.__version__ == "0.1.1"
     assert set(eikogram_pdf.__all__) == EXPECTED_EXPORTS
     for name in eikogram_pdf.__all__:
         assert hasattr(eikogram_pdf, name), name
