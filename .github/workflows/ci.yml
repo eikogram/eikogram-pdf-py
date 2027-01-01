@@ -18,13 +18,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest]
+        # Use the Intel macOS runner: the macOS arm64 hosted pool repeatedly
+        # fails to acquire these jobs ("The job was not acquired by Runner
+        # of type hosted").
+        os: [ubuntu-latest, macos-15-intel]
         python: ["3.10", "3.12"]
-        # The macOS arm64 hosted pool repeatedly fails to acquire the 3.10
-        # leg ("The job was not acquired by Runner of type hosted"); the
-        # Ubuntu 3.10 and macOS 3.12 legs cover the Python/OS matrix.
         exclude:
-          - os: macos-latest
+          - os: macos-15-intel
             python: "3.10"
     steps:
       - uses: actions/checkout@v4
