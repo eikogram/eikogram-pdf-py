@@ -20,6 +20,12 @@ jobs:
       matrix:
         os: [ubuntu-latest, macos-latest]
         python: ["3.10", "3.12"]
+        # The macOS arm64 hosted pool repeatedly fails to acquire the 3.10
+        # leg ("The job was not acquired by Runner of type hosted"); the
+        # Ubuntu 3.10 and macOS 3.12 legs cover the Python/OS matrix.
+        exclude:
+          - os: macos-latest
+            python: "3.10"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
